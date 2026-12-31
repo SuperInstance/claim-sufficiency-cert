@@ -1,0 +1,39 @@
+root a07e1d713b5222cc84b85d41efb6932de3ae84a18f8abe96debe446dce6d071e
+chain_sha256 6fe4c339a01d6495c1845796acb85f8f2f607b7741c966b7791fafeaeb33ef48
+chain_len 2445
+receipts 20
+identity_before a0d182b15229e52934631bf518c34d13fb8047340354008e42f6c9c8d505d7d7
+identity_after 41a07f868a12a227b3fe406c14b794a51c6c0bebdf20e559593e1f097cc64431
+baseline_reward -142
+trained_reward 230
+steps 1280
+concepts 19
+concept_referential_steps 1240
+total_steps 1280
+anchor_genesis 7917ce4fcfd9866f6c3bac353cf34f1783dfd8e151545bface74e3722efd368c
+anchor_records 20
+anchor_head a07e1d713b5222cc84b85d41efb6932de3ae84a18f8abe96debe446dce6d071e
+genesis_bytes first-life/v1
+session 0 payload_len 93 digest 87cc9f1c1c138b433ba94b698edea44e42d1c768abbbd3a300eccab0e1373874 seq 0 actor mind action train-session ts 0
+session 1 payload_len 93 digest 77546df80266ce824bf2c4855302d2f25799b257f9e4d527968e2e7350c5784a seq 1 actor mind action train-session ts 1
+session 2 payload_len 93 digest 959200429b8b102b0aa3b1dc37a91220290e77ab9400f26163dbdb1ff1d4d415 seq 2 actor mind action train-session ts 2
+session 3 payload_len 93 digest c157dbb497f1ed2cb79f2f309ed41cd714bb17a4bfce0beeb8b4b63f6e76f232 seq 3 actor mind action train-session ts 3
+session 4 payload_len 93 digest f913393e83783e8f948c34fff9da8ae163e594611918df21b8b7c691fe5812ce seq 4 actor mind action train-session ts 4
+session 5 payload_len 93 digest 4fd05e06db39789833c13eb454efb7864467480a132e5256f76cf9e1618ca09a seq 5 actor mind action train-session ts 5
+session 6 payload_len 93 digest 088813ceccdfffc8a0bc95c922561afb4a61244fa28025aeb1b275e327688e33 seq 6 actor mind action train-session ts 6
+session 7 payload_len 93 digest 3b448485603c51259b17f2ee025ca47f826911827148434d7a0414e213fd0319 seq 7 actor mind action train-session ts 7
+session 8 payload_len 93 digest 917ea04c6079dd66103e33eb15e22dcc218c73303cbf820377c6a5be8b849284 seq 8 actor mind action train-session ts 8
+session 9 payload_len 93 digest d3086c8cca86ba24df79236c53133db6b4405c6268bc82a6e804da23cd203c52 seq 9 actor mind action train-session ts 9
+session 10 payload_len 93 digest 0c16f29a73866373b6896d61abe6556c87193cae65d32e8373aad6a8cfb65774 seq 10 actor mind action train-session ts 10
+session 11 payload_len 93 digest cf29d99af985757c3239c67b1ebffec1a67f83c7f7c42186cb285f7b11195e1b seq 11 actor mind action train-session ts 11
+session 12 payload_len 93 digest 964cdff6b1f8876a24e5f631aec45c448528edc297921b0136c6d68c97c3f0be seq 12 actor mind action train-session ts 12
+session 13 payload_len 93 digest 49efa5cf7bb10020e5a1c47498c4354ade4bc4b6f077817dcff10b8bd881e451 seq 13 actor mind action train-session ts 13
+session 14 payload_len 93 digest 62132f374cec63e0e397e4586e17b5c0a4b5d6fa0e5c2a957de477c83adf5f4c seq 14 actor mind action train-session ts 14
+session 15 payload_len 93 digest 1b76baff595e5f394e558482ba7633188a3c4a38b2037eac3ed23a6aa5df1537 seq 15 actor mind action train-session ts 15
+session 16 payload_len 93 digest db402d6b3c8fd2d6fb92c6c0d517d231cf70eb5827f7dbe9be6f4064db0ab45b seq 16 actor mind action train-session ts 16
+session 17 payload_len 93 digest b8004b0a040278dcafffbbbe869d338ff5458a502b4e7f7eade6699f7b43ae62 seq 17 actor mind action train-session ts 17
+session 18 payload_len 93 digest 9c915f5e737231ce6e8383d4796483b8a46f7939558bfd0b0bf71f6000324cae seq 18 actor mind action train-session ts 18
+session 19 payload_len 93 digest c9f70ab52900f4a6d16fa0fdac3e9f4ee7bf289340851a5579d5d1ee861fff26 seq 19 actor mind action train-session ts 19
+bodies_matched 20/20
+dump_concept_referential 1240/1280
+life_concept_referential 1240/1280
