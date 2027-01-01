@@ -74,6 +74,63 @@ Claim class `first-life-bandit/1` ships six claims: `chain-root`,
 `receipt-count`, `body-digest`, `eval-scope`, `two-number`, and optional
 `device-agreement` delegated to `determinism-cert`.
 
+## Claim classes
+
+`ClaimClassRegistry::builtin()` starts with `first-life-bandit/1`.
+`register` adds another class id. An empty id is refused. A duplicate id
+is refused.
+
+This crate re-folds only `first-life-bandit/1`. A registered class that
+it does not re-fold is refused at issue, and verify does not `PASS` it.
+An unknown class is refused. It is not treated as the builtin class.
+
+`issue` and `verify` use the builtin registry. `issue_with_registry` and
+`verify_with_registry` use a caller registry.
+
+## Persisted ledger
+
+A caller can hand over the bytes `Ledger::to_bytes` wrote.
+
+```rust
+use claim_sufficiency_cert::{
+    pinned_fixture, pinned_ledger_from_image, verify_from_bytes_with_genesis, ClaimVerdict,
+};
+use claim_sufficiency_cert::golden;
+
+let fixture = pinned_fixture();
+let ledger = pinned_ledger_from_image().expect("the pinned image decodes");
+assert_eq!(ledger.to_bytes(), golden::CHAIN_BYTES);
+let certificate = claim_sufficiency_cert::issue_from_bytes_with_genesis(
+    &fixture.manifest,
+    golden::GENESIS,
+    golden::CHAIN_BYTES,
+    &fixture.bodies,
+    &fixture.claimed,
+    Some(&fixture.devices),
+)
+.expect("the pinned image issues");
+let report = verify_from_bytes_with_genesis(
+    &certificate,
+    &fixture.manifest,
+    golden::GENESIS,
+    golden::CHAIN_BYTES,
+    &fixture.bodies,
+    Some(&fixture.devices),
+);
+assert_eq!(
+    report.claim(claim_sufficiency_cert::ClaimId::ChainRoot).unwrap().verdict,
+    ClaimVerdict::Pass
+);
+assert!(report.summary().contains("coverage_present/coverage_committed 20/20"));
+```
+
+`ledger_from_bytes` calls `Ledger::from_bytes`, which assumes the
+receipt-ledger default genesis. Genesis is not stored in the image. The
+pinned life chain was written over `first-life/v1`, so that image is
+decoded with `ledger_from_bytes_with_genesis`. A decode fault tied to a
+record names the exact index. A tampered image is refused before any
+claim is re-derived.
+
 ## Composition
 
 This crate composes published organs by version. It does not reimplement
@@ -81,7 +138,7 @@ the hash chain, the refusal vocabulary, or the device-agreement judge.
 
 | crate | version | contribution |
 |---|---|---|
-| receipt-ledger | 0.1.0 | chain, receipts, payload digest, first-bad index, `OK-UNANCHORED` |
+| receipt-ledger | 0.2.0 | chain, receipts, payload digest, first-bad index, `OK-UNANCHORED`, `from_bytes` |
 | honest-core | 0.1.2 | `Verdict`, closed refusals, SHA-256 |
 | determinism-cert | 0.1.3 | cert envelope, stored-verdict check, device-agreement arm |
 
@@ -90,12 +147,14 @@ dependencies. `#![forbid(unsafe_code)]`.
 
 ## What this does not do
 
-- It is unsigned. Authorship is out of scope.
-- It does not decode `Ledger::to_bytes`. Callers supply the in-memory
-  ledger and the bodies.
+- It is unsigned. Authorship is out of scope. The signature arm stays
+  open until determinism-cert 0.2.
+- It does not re-fold a registered class other than `first-life-bandit/1`.
 - External truth stays open. Completeness is relative to the committed
   manifest.
 - A retrospective manifest cannot license a prospective coverage `PASS`.
+- `Ledger::from_bytes` does not recover a non-default genesis. The caller
+  supplies those genesis bytes.
 
 ## Licence
 

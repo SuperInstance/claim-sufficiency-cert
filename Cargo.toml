@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.75"
 name = "claim-sufficiency-cert"
-version = "0.1.0"
+version = "0.2.0"
 build = false
 publish = true
 autolib = false
@@ -51,11 +51,15 @@ path = "examples/summary.rs"
 name = "battery"
 path = "tests/battery.rs"
 
+[[test]]
+name = "refine"
+path = "tests/refine.rs"
+
 [dependencies.determinism-cert]
-version = "0.1.3"
+version = "=0.1.3"
 
 [dependencies.honest-core]
-version = "0.1.2"
+version = "=0.1.2"
 
 [dependencies.receipt-ledger]
-version = "0.1.0"
+version = "=0.2.0"

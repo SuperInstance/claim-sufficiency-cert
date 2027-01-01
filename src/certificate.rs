@@ -6,12 +6,14 @@
 //! sufficiency re-fold, and the stored verdict. A later step does not run
 //! as if an earlier step had passed. The stored verdict is never trusted.
 
+use crate::decode::{ledger_from_bytes, ledger_from_bytes_with_genesis, DecodeError};
 use crate::derive::{
     check_chain, coverage_of, fold_bodies, receipt_id, retained_ids, Body, ChainCheck, Claimed,
     Coverage, DeviceArm, Evidence, Manifest, Pair, Timing,
 };
 use crate::golden::{self, parse_hex32};
 use crate::matrix::{required, ClaimId, FieldGroup, CLAIM_CLASS};
+use crate::registry::ClaimClassRegistry;
 use crate::verdict::{claim_report, ClaimReport, ClaimVerdict, Report};
 
 use determinism_cert::base64;
@@ -292,9 +294,11 @@ fn anchor_json(anchor: &Anchor) -> Json {
 
 /// Issue a certificate for the supplied evidence.
 ///
-/// Refuses to issue if any body is missing or fails the digest check, or
-/// if the ledger does not verify against the manifest anchor. A re-derived
-/// INVALID or INCONCLUSIVE is still a certifiable result.
+/// Uses the builtin registry. Refuses an unknown claim class, a class
+/// this crate does not re-fold, a missing body, a body whose digest
+/// disagrees with its receipt, or a ledger that does not verify against
+/// the manifest anchor. A re-derived INVALID or INCONCLUSIVE is still a
+/// certifiable result.
 pub fn issue(
     manifest: &Manifest,
     ledger: &Ledger,
@@ -302,6 +306,29 @@ pub fn issue(
     claimed: &Claimed,
     devices: Option<&DeviceArm>,
 ) -> Result<Json, String> {
+    issue_with_registry(
+        &ClaimClassRegistry::builtin(),
+        manifest,
+        ledger,
+        bodies,
+        claimed,
+        devices,
+    )
+}
+
+/// Issue against a caller registry.
+///
+/// The manifest claim class must be registered. Only `first-life-bandit/1`
+/// is re-folded. A registered class this crate does not re-fold is refused.
+pub fn issue_with_registry(
+    registry: &ClaimClassRegistry,
+    manifest: &Manifest,
+    ledger: &Ledger,
+    bodies: &[Body],
+    claimed: &Claimed,
+    devices: Option<&DeviceArm>,
+) -> Result<Json, String> {
+    admit_issue_class(registry, &manifest.claim_class)?;
     let anchor = manifest
         .anchor
         .as_ref()
@@ -399,9 +426,29 @@ fn claimed_pair(claimed: &Claimed) -> Option<Pair> {
 
 /// Verify a certificate against the supplied evidence.
 ///
-/// Claimed values are read from the certificate. The stored verdict is
-/// re-derived and compared, never trusted.
+/// Uses the builtin registry. Claimed values are read from the
+/// certificate. The stored verdict is re-derived and compared, never
+/// trusted. An unknown claim class is refused.
 pub fn verify(
+    cert_doc: &Json,
+    manifest: &Manifest,
+    ledger: &Ledger,
+    bodies: &[Body],
+    devices: Option<&DeviceArm>,
+) -> Report {
+    verify_with_registry(
+        &ClaimClassRegistry::builtin(),
+        cert_doc,
+        manifest,
+        ledger,
+        bodies,
+        devices,
+    )
+}
+
+/// Verify against a caller registry.
+pub fn verify_with_registry(
+    registry: &ClaimClassRegistry,
     cert_doc: &Json,
     manifest: &Manifest,
     ledger: &Ledger,
@@ -420,18 +467,204 @@ pub fn verify(
         pair,
         devices,
     };
-    verify_evidence(cert_doc, &evidence)
+    verify_evidence_with_registry(registry, cert_doc, &evidence)
 }
 
 /// Verify with explicit evidence groups. A missing group is an ablation.
+///
+/// Uses the builtin registry. An unknown claim class is refused.
 pub fn verify_evidence(cert_doc: &Json, evidence: &Evidence<'_>) -> Report {
+    verify_evidence_with_registry(&ClaimClassRegistry::builtin(), cert_doc, evidence)
+}
+
+/// Verify with explicit evidence groups against a caller registry.
+pub fn verify_evidence_with_registry(
+    registry: &ClaimClassRegistry,
+    cert_doc: &Json,
+    evidence: &Evidence<'_>,
+) -> Report {
     if cert_doc.get("schema").and_then(|v| v.as_str()) != Some(SCHEMA) {
         return integrity_fail_report("the schema must be claim-sufficiency-cert/1");
     }
     if let Err(detail) = check_integrity(cert_doc) {
         return integrity_fail_report(&detail);
     }
+    if let Some(report) = refuse_claim_class(registry, cert_doc, evidence.manifest) {
+        return report;
+    }
     rederive(Some(cert_doc), evidence, false)
+}
+
+/// Decode `image` with `Ledger::from_bytes`, then issue.
+pub fn issue_from_bytes(
+    manifest: &Manifest,
+    image: &[u8],
+    bodies: &[Body],
+    claimed: &Claimed,
+    devices: Option<&DeviceArm>,
+) -> Result<Json, String> {
+    let ledger = ledger_from_bytes(image).map_err(|error| error.to_string())?;
+    issue(manifest, &ledger, bodies, claimed, devices)
+}
+
+/// Decode `image` over `genesis`, then issue.
+pub fn issue_from_bytes_with_genesis(
+    manifest: &Manifest,
+    genesis: &[u8],
+    image: &[u8],
+    bodies: &[Body],
+    claimed: &Claimed,
+    devices: Option<&DeviceArm>,
+) -> Result<Json, String> {
+    let ledger =
+        ledger_from_bytes_with_genesis(genesis, image).map_err(|error| error.to_string())?;
+    issue(manifest, &ledger, bodies, claimed, devices)
+}
+
+/// Decode `image` with `Ledger::from_bytes`, then verify.
+///
+/// A decode fault returns a report with no PASS claim. When the fault is
+/// tied to a record, the detail names that exact index.
+pub fn verify_from_bytes(
+    cert_doc: &Json,
+    manifest: &Manifest,
+    image: &[u8],
+    bodies: &[Body],
+    devices: Option<&DeviceArm>,
+) -> Report {
+    match ledger_from_bytes(image) {
+        Ok(ledger) => verify(cert_doc, manifest, &ledger, bodies, devices),
+        Err(error) => decode_fail_report(&error),
+    }
+}
+
+/// Decode `image` over `genesis`, then verify.
+pub fn verify_from_bytes_with_genesis(
+    cert_doc: &Json,
+    manifest: &Manifest,
+    genesis: &[u8],
+    image: &[u8],
+    bodies: &[Body],
+    devices: Option<&DeviceArm>,
+) -> Report {
+    match ledger_from_bytes_with_genesis(genesis, image) {
+        Ok(ledger) => verify(cert_doc, manifest, &ledger, bodies, devices),
+        Err(error) => decode_fail_report(&error),
+    }
+}
+
+fn admit_issue_class(registry: &ClaimClassRegistry, class: &str) -> Result<(), String> {
+    if class.is_empty() || !registry.contains(class) {
+        return Err(format!("unknown claim class {class}"));
+    }
+    if !registry.is_refoldable(class) {
+        return Err(format!(
+            "claim class {class} is registered and is not re-folded by this crate"
+        ));
+    }
+    Ok(())
+}
+
+fn refuse_claim_class(
+    registry: &ClaimClassRegistry,
+    cert_doc: &Json,
+    manifest: Option<&Manifest>,
+) -> Option<Report> {
+    let cert_class = cert_doc.get("claim_class").and_then(|value| value.as_str());
+    let Some(cert_class) = cert_class else {
+        return Some(class_fail_report(
+            ClaimVerdict::Invalid,
+            Refusal::Malformed.code(),
+            "the certificate carries no claim class",
+        ));
+    };
+    if let Some(manifest) = manifest {
+        if manifest.claim_class != cert_class {
+            return Some(class_fail_report(
+                ClaimVerdict::Invalid,
+                Refusal::Inconsistent.code(),
+                &format!(
+                    "certificate claim class {cert_class} disagrees with manifest claim class {}",
+                    manifest.claim_class
+                ),
+            ));
+        }
+        if manifest.claim_class.is_empty() || !registry.contains(&manifest.claim_class) {
+            return Some(class_fail_report(
+                ClaimVerdict::Invalid,
+                Refusal::Malformed.code(),
+                &format!("unknown claim class {}", manifest.claim_class),
+            ));
+        }
+    }
+    if cert_class.is_empty() || !registry.contains(cert_class) {
+        return Some(class_fail_report(
+            ClaimVerdict::Invalid,
+            Refusal::Malformed.code(),
+            &format!("unknown claim class {cert_class}"),
+        ));
+    }
+    if !registry.is_refoldable(cert_class) {
+        return Some(class_fail_report(
+            ClaimVerdict::Inconclusive,
+            "COULD-NOT-LOOK",
+            &format!("claim class {cert_class} is registered and is not re-folded by this crate"),
+        ));
+    }
+    None
+}
+
+fn class_fail_report(verdict: ClaimVerdict, code: &'static str, detail: &str) -> Report {
+    let claims = ClaimId::ALL
+        .iter()
+        .copied()
+        .map(|id| claim_report(id, verdict, code, "0/0", detail))
+        .collect();
+    Report {
+        claims,
+        coverage_present: 0,
+        coverage_committed: 0,
+        coverage_extra: 0,
+        coverage_status: verdict,
+        chain_status: "ABSENT",
+        matched_bodies: 0,
+        present_bodies: 0,
+        extra_bodies: 0,
+        qualification: None,
+        integrity_ok: true,
+        detail: detail.to_string(),
+    }
+}
+
+fn decode_fail_report(error: &DecodeError) -> Report {
+    let detail = error.to_string();
+    let claims = ClaimId::ALL
+        .iter()
+        .copied()
+        .map(|id| {
+            claim_report(
+                id,
+                ClaimVerdict::Invalid,
+                Refusal::Evidence.code(),
+                "0/0",
+                detail.clone(),
+            )
+        })
+        .collect();
+    Report {
+        claims,
+        coverage_present: 0,
+        coverage_committed: 0,
+        coverage_extra: 0,
+        coverage_status: ClaimVerdict::Invalid,
+        chain_status: "FAULT",
+        matched_bodies: 0,
+        present_bodies: 0,
+        extra_bodies: 0,
+        qualification: None,
+        integrity_ok: true,
+        detail,
+    }
 }
 
 fn integrity_fail_report(detail: &str) -> Report {

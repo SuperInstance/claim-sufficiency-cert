@@ -3,7 +3,7 @@
 //! Declared before any ablation. A required group is one whose removal
 //! makes the claim underdetermined.
 
-/// The claim class this crate ships in 0.1.0.
+/// The claim class this crate re-folds. Unchanged from 0.1.0.
 pub const CLAIM_CLASS: &str = "first-life-bandit/1";
 
 /// Closed list of claim IDs in `first-life-bandit/1`.
