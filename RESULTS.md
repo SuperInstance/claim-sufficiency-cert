@@ -1,6 +1,6 @@
 # claim-sufficiency-cert 0.2.0 — RESULTS
 
-Candidate. Nothing was published. Main was not touched.
+Candidate session. Nothing was published in that session. Main was not touched. The crate was subsequently published on crates.io (max 0.2.0 at this prose correction).
 
 ## 0. Pre-registration
 
